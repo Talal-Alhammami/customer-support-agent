@@ -16,11 +16,12 @@ It runs locally and needs no paid LLM API.
 ![Hugging Face](https://img.shields.io/badge/Hugging_Face-Transformers-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black)
 
 ![RAG](https://img.shields.io/badge/AI-RAG-7B61FF?style=flat-square)
-![Local LLM](https://img.shields.io/badge/LLM-Qwen2.5--1.5B--Instruct-6F42C1?style=flat-square)
+![LLM](https://img.shields.io/badge/LLM-Qwen2.5--1.5B--Instruct-6F42C1?style=flat-square)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Pytest](https://img.shields.io/badge/Tests-Pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white)
 ![Ruff](https://img.shields.io/badge/Lint-Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black)
-![CI](https://github.com/talal-alhammami/customer-support-agent/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/Talal-Alhammami/customer-support-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Talal-Alhammami/customer-support-agent/actions/workflows/ci.yml)
 
 </div>
 
@@ -36,17 +37,18 @@ It runs locally and needs no paid LLM API.
 
 1. [Overview](#overview)
 2. [Features](#features)
-3. [System Architecture](#system-architecture)
+3. [Architecture](#architecture)
 4. [Technology Stack](#technology-stack)
 5. [Project Structure](#project-structure)
 6. [Getting Started](#getting-started)
-7. [Configuration](#configuration)
-8. [Testing and Code Quality](#testing-and-code-quality)
-9. [Example Conversations](#example-conversations)
-10. [Engineering Lessons](#engineering-lessons)
-11. [Limitations](#limitations)
-12. [Roadmap](#roadmap)
-13. [Author](#author)
+7. [Run with Docker](#run-with-docker)
+8. [Configuration](#configuration)
+9. [Testing and Code Quality](#testing-and-code-quality)
+10. [Example Conversations](#example-conversations)
+11. [Engineering Lessons](#engineering-lessons)
+12. [Limitations](#limitations)
+13. [Roadmap](#roadmap)
+14. [Author](#author)
 
 ---
 
@@ -89,26 +91,22 @@ flowchart TD
     API --> AGENT[LangGraph agent]
     AGENT --> ROUTER{Intent router}
 
-    ROUTER -->|order_tracking| DB[(SQLite order Database)]
-    ROUTER -->|policy / knowledge| RAG[Semantic search / RAG]
-    ROUTER -->|missing order ID| CLARIFY[Clarification]
+    ROUTER -->|order_tracking| DB[(SQLite)]
+    ROUTER -->|policy| RAG[Semantic search]
+    ROUTER -->|ask_order_id| CLARIFY[Clarification]
     ROUTER -->|smalltalk| SMALL[Small talk]
 
-    RAG --> THRESHOLD{Relevant context found?}
-    THRESHOLD -->|yes| CONTEXT[Retrieved Context + User Question]
-    CONTEXT --> LLM[Local Hugging Face LLM]
+    RAG --> THRESHOLD{Score above threshold?}
+    THRESHOLD -->|yes| LLM[Local LLM]
     THRESHOLD -->|no| FALLBACK[Safe fallback]
 
-    DB --> ORDER[Order Response]
-
-    ORDER --> RESPONSE[JSON Response]
+    DB --> RESPONSE[JSON response]
     LLM --> RESPONSE
     FALLBACK --> RESPONSE
     CLARIFY --> RESPONSE
     SMALL --> RESPONSE
 
     RESPONSE --> FE
-    FE --> U
 ```
 
 ### Request flow for a policy question
@@ -142,6 +140,7 @@ React  ->  POST /chat  ->  FastAPI  ->  LangGraph  ->  Router (order_tracking)
 | Testing | Pytest |
 | Lint and format | Ruff |
 | CI | GitHub Actions |
+| Containers | Docker, Docker Compose |
 
 ---
 
@@ -163,6 +162,7 @@ customer-support-agent/
 │   ├── order_service.py        # Order ID extraction and answers
 │   ├── rag.py                  # Embeddings and semantic search
 │   ├── router.py               # Intent classification
+│   ├── Dockerfile
 │   ├── pyproject.toml          # Ruff and Pytest configuration
 │   ├── requirements.txt
 │   ├── requirements-dev.txt
@@ -172,8 +172,11 @@ customer-support-agent/
 │   │   ├── App.jsx             # Chat interface
 │   │   ├── App.css
 │   │   └── main.jsx
+│   ├── Dockerfile
 │   ├── package.json
 │   └── .env.example
+├── docs/                       # Screenshot and demo
+├── docker-compose.yml
 ├── .gitignore
 └── README.md
 ```
@@ -217,6 +220,32 @@ npm run dev
 ```
 
 Open `http://localhost:5173`.
+
+---
+## Run with Docker
+
+Docker starts the backend and the frontend with one command, without installing Python or Node.
+
+```powershell
+docker compose up --build
+```
+
+Then open `http://localhost:5173`.
+
+| Service | Address |
+|---|---|
+| Frontend | `http://localhost:5173` |
+| Backend API | `http://127.0.0.1:8000` |
+| API docs | `http://127.0.0.1:8000/docs` |
+
+Notes:
+
+- Downloaded models are stored in a Docker volume, so they are fetched only once.
+- Give Docker enough memory. A 1.5B model needs several gigabytes of RAM.
+- The sample database is recreated when the backend container is recreated.
+- Stop everything with `docker compose down`.
+
+> The Docker setup is new and has not been tested on many machines yet. If something fails, please open an issue and include the output of `docker compose up --build`.
 
 ---
 
@@ -306,14 +335,16 @@ An early version treated any four-digit number as an order ID. Pytest cases now 
 
 ## Roadmap
 
+- [x] Intent routing, RAG and order lookup
+- [x] Pytest, Ruff and GitHub Actions CI
+- [x] Docker Compose setup
+- [ ] Langfuse tracing
+- [ ] LiteLLM for model-provider abstraction
 - [ ] PostgreSQL for structured data
 - [ ] pgvector for persistent vector search
 - [ ] Redis caching
-- [ ] LiteLLM for model-provider abstraction
-- [ ] Langfuse tracing
 - [ ] LangGraph checkpointer for persistent conversation memory
 - [ ] Authentication and per-user authorization
-- [ ] Docker Compose
 - [ ] Evaluation tests for retrieval and answer quality
 
 ---
